@@ -325,10 +325,17 @@ func (s *MCPProxyService) ListByProject(orgUUID, projectHandle string, limit, of
 	}
 	projectUUID := project.ID
 
-	// TODO: pagination
-	proxies, err := s.repo.ListByProject(orgUUID, projectUUID)
+	// The repository has no LIMIT/OFFSET for a project listing, so the requested window is
+	// applied here, the way buildMappedAPIKeyListPaginated applies it for a bounded set. The
+	// response has always reported limit and offset; before this they were reported but not
+	// applied, so every page carried the whole collection and count was its size.
+	all, err := s.repo.ListByProject(orgUUID, projectUUID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list MCP proxies by project: %w", err)
+	}
+	proxies := all
+	if limit > 0 {
+		proxies = paginateSlice(all, limit, offset)
 	}
 
 	totalCount, err := s.repo.CountByProject(orgUUID, projectUUID)
